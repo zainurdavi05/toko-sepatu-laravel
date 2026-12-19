@@ -11,10 +11,20 @@ class ProductController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $products = Product::all();
-        return view('products.index', compact('products'));
+        $threshold = 5;
+        $filter = $request->query('filter');
+
+        $query = Product::query();
+        if ($filter === 'low_stock') {
+            $query->where('stok', '<=', $threshold);
+        }
+
+        $products = $query->latest()->get();
+        $lowStockCount = Product::where('stok', '<=', $threshold)->count();
+
+        return view('products.index', compact('products', 'lowStockCount', 'threshold', 'filter'));
     }
 
     /**
@@ -100,11 +110,24 @@ class ProductController extends Controller
     /**
      * Download data produk dalam bentuk laporan PDF.
      */
-    public function downloadPdf()
+    public function downloadPdf(Request $request)
     {
-        $products = Product::all();
-        $pdf = Pdf::loadView('products.product_pdf', compact('products'));
+        $threshold = 5;
+        $filter = $request->query('filter');
 
-        return $pdf->download('laporan-data-produk-toko-sepatu.pdf');
+        $query = Product::query();
+        if ($filter === 'low_stock') {
+            $query->where('stok', '<=', $threshold);
+        }
+
+        $products = $query->latest()->get();
+        $lowStockCount = Product::where('stok', '<=', $threshold)->count();
+        $filename = $filter === 'low_stock'
+            ? 'laporan-stok-menipis-toko-sepatu.pdf'
+            : 'laporan-data-produk-toko-sepatu.pdf';
+
+        $pdf = Pdf::loadView('products.product_pdf', compact('products', 'lowStockCount', 'threshold', 'filter'));
+
+        return $pdf->download($filename);
     }
 }
